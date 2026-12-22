@@ -1,0 +1,52 @@
+# IT Support / Help Desk
+# weight 3 = core requirement in most postings · 2 = common · 1 = nice to have
+name: it-support
+display_name: IT Support / Help Desk
+
+titles:
+  - IT Support Specialist
+  - Help Desk Technician
+  - Service Desk Analyst
+  - Desktop Support Technician
+  - IT Technician
+  - Technical Support Engineer
+  - Junior Systems Administrator
+
+exclude_titles: [Director, Manager, Head of]
+
+keywords:
+  endpoints:
+    - { term: Windows, weight: 3, aliases: [Windows 10, Windows 11] }
+    - { term: macOS, weight: 1, aliases: [Mac] }
+    - { term: hardware troubleshooting, weight: 2, aliases: [hardware] }
+    - { term: imaging, weight: 1, aliases: [SCCM, MECM] }
+    - { term: Intune, weight: 2, aliases: [MDM, mobile device management] }
+  identity_and_m365:
+    - { term: Active Directory, weight: 3, aliases: [AD] }
+    - { term: Microsoft 365, weight: 3, aliases: [Office 365, M365, Exchange Online] }
+    - { term: Entra ID, weight: 2, aliases: [Azure AD] }
+    - { term: MFA, weight: 2, aliases: [multi-factor authentication] }
+    - { term: password resets, weight: 1, aliases: [account unlocks] }
+  networking:
+    - { term: TCP/IP, weight: 2 }
+    - { term: DNS, weight: 2 }
+    - { term: DHCP, weight: 2 }
+    - { term: VPN, weight: 2 }
+    - { term: Wi-Fi, weight: 1, aliases: [wireless] }
+  service_desk:
+    - { term: troubleshooting, weight: 3, aliases: [troubleshoot] }
+    - { term: ticketing, weight: 3, aliases: [ServiceNow, Jira Service Management, Zendesk, Freshservice] }
+    - { term: customer service, weight: 3, aliases: [customer-facing, end users] }
+    - { term: SLA, weight: 2, aliases: [service level agreements] }
+    - { term: documentation, weight: 2, aliases: [knowledge base] }
+    - { term: escalation, weight: 2, aliases: [escalate, Tier 2] }
+    - { term: remote support, weight: 2, aliases: [remote desktop] }
+  scripting:
+    - { term: PowerShell, weight: 2 }
+    - { term: Linux, weight: 1 }
+
+sources:
+  greenhouse: [datadog, cloudflare, gitlab]
+  lever: [plaid]
+  rss:
+    - https://weworkremotely.com/categories/remote-customer-support-jobs.rss
