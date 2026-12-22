@@ -3,7 +3,7 @@ name = "jobtrail"
 version = "0.1.0"
 description = "Local-first job search assistant: aggregate listings from public job-board APIs, tailor resume bullets, track applications. A person always does the submitting."
 requires-python = ">=3.11"
-dependencies = ["pyyaml>=6"]
+dependencies = ["pyyaml>=6", "defusedxml>=0.7"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-cov>=6", "ruff>=0.6"]
@@ -29,4 +29,4 @@ target-version = "py311"
 select = ["E", "F", "W", "I", "B", "UP", "S"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["S101"]
+"tests/*" = ["S101", "E501"]   # assert is how pytest works; sample data lines run long
