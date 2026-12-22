@@ -1,0 +1,22 @@
+# Template for a new role. Copy this folder to profiles/<your-role>/ and edit.
+# (Ticket 5 adds: jobtrail init-profile <name>)
+name: example-role
+display_name: Example Role
+
+titles:
+  - Example Title
+
+exclude_titles: [Director]
+
+keywords:
+  core_skills:
+    - { term: example skill, weight: 3, aliases: [another spelling] }
+    - { term: second skill, weight: 2 }
+  nice_to_have:
+    - { term: bonus skill, weight: 1 }
+
+sources:
+  greenhouse: []
+  lever: []
+  ashby: []
+  rss: []
