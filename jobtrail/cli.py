@@ -3,9 +3,10 @@ from __future__ import annotations
 
 import argparse
 import sys
+from datetime import datetime
 from pathlib import Path
 
-from jobtrail import ai, config, http, sources
+from jobtrail import ai, config, http, sources, tracker
 from jobtrail.bullets import BulletError, load_bullets
 from jobtrail.keywords import frequency
 from jobtrail.profiles import ProfileError, list_profiles, load_profile
@@ -187,6 +188,93 @@ def cmd_tailor(args) -> int:
     return 0
 
 
+# ---- Ticket 3: tracker -----------------------------------------------------------------
+
+def _when(iso: str) -> str:
+    """Stored times are UTC; show them in this computer's local time."""
+    return datetime.fromisoformat(iso).astimezone().strftime("%Y-%m-%d %H:%M")
+
+
+def _label(status: str) -> str:
+    return f"{tracker.ICONS[status]} {status}"
+
+
+def cmd_status(args) -> int:
+    store = _store()
+    counts = store.counts(args.profile)
+    store.close()
+    total = sum(counts.values())
+    scope = args.profile or "all profiles"
+    if not total:
+        print(f"No jobs stored for {scope}. Run: jobtrail fetch --profile <name>")
+        return 0
+    print(f"Pipeline for {scope} ({total} jobs)\n")
+    for status in tracker.STATUSES:
+        print(f"  {_label(status):<20}{counts.get(status, 0):>5}")
+    print("\nMove a job with: jobtrail move <#> <status>   ·   see one with: jobtrail history <#>")
+    return 0
+
+
+def cmd_move(args) -> int:
+    store = _store()
+    try:
+        job, old, new, _ = tracker.move(store, args.ref, args.status, args.note or "")
+    except tracker.TrackerError as exc:
+        print(f"✗ {exc}")
+        return 1
+    finally:
+        store.close()
+    print(f"✓ #{args.ref} {job['title']} at {job['company']}: {old} → {_label(new)}")
+    if args.note:
+        print(f'  note: "{args.note.strip()}"')
+    nxt = tracker.allowed(new)
+    print(f"  next: {', '.join(nxt)}" if nxt else "  This status is final.")
+    return 0
+
+
+def cmd_list(args) -> int:
+    status = None
+    if args.status:
+        try:
+            status = tracker.check_status(args.status)
+        except tracker.TrackerError as exc:
+            print(f"✗ {exc}")
+            return 1
+    store = _store()
+    rows = store.tracked(args.profile, status)
+    store.close()
+    if not status:
+        rows = [r for r in rows if r["status"] != "found"]      # default: only jobs you've acted on
+    if not rows:
+        what = f"in {status}" if status else "tracked yet"
+        print(f"No jobs {what}. Start one with: jobtrail move <#> tailoring")
+        return 0
+    for r in rows[: args.limit]:
+        print(f"  #{r['ref']:<4} {_label(r['status']):<20} {_when(r['updated_at'])}  "
+              f"{r['company'][:18]:<18} {r['title'][:50]}")
+    shown = f" (showing {args.limit})" if len(rows) > args.limit else ""
+    print(f"\n{len(rows)} job(s){shown}")
+    return 0
+
+
+def cmd_history(args) -> int:
+    store = _store()
+    job = store.by_ref(args.ref)
+    events = store.history(job["id"]) if job else []
+    store.close()
+    if job is None:
+        print(f"✗ No job #{args.ref}. See: jobtrail jobs --profile <name>")
+        return 1
+    print(f"#{args.ref}  {job['title']} at {job['company']}")
+    print(f"     {job['url']}")
+    print(f"     now: {_label(job['status'])}\n")
+    print(f"  {_when(job['first_seen'])}  {_label('found')} (fetched from {job['source']})")
+    for e in events:
+        note = f'   "{e["note"]}"' if e["note"] else ""
+        print(f"  {_when(e['at'])}  {e['from_status']} → {_label(e['to_status'])}{note}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     config.load_dotenv()
     parser = argparse.ArgumentParser(prog="jobtrail", description="Local-first job search assistant.")
@@ -218,6 +306,26 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--top", type=int, default=5, help="how many bullets to pick (default 5)")
     p.add_argument("--ai", action="store_true", help="rephrase with local Ollama, then review each rewrite")
     p.set_defaults(func=cmd_tailor)
+
+    p = sub.add_parser("status", help="how many jobs are in each stage of your pipeline")
+    p.add_argument("--profile", help="only this profile (default: all)")
+    p.set_defaults(func=cmd_status)
+
+    p = sub.add_parser("move", help="move a job to a new status (allowed moves only)")
+    p.add_argument("ref", type=int, metavar="#", help="the job's # from `jobtrail jobs`")
+    p.add_argument("status", help=", ".join(tracker.STATUSES))
+    p.add_argument("--note", help="why, who, or what's next, saved in the history")
+    p.set_defaults(func=cmd_move)
+
+    p = sub.add_parser("list", help="jobs you're tracking, most recently changed first")
+    p.add_argument("--status", help="only this status (default: everything except found)")
+    p.add_argument("--profile", help="only this profile (default: all)")
+    p.add_argument("--limit", type=int, default=25)
+    p.set_defaults(func=cmd_list)
+
+    p = sub.add_parser("history", help="one job's timeline: every status change, with times")
+    p.add_argument("ref", type=int, metavar="#")
+    p.set_defaults(func=cmd_history)
 
     args = parser.parse_args(argv)
     return args.func(args)
