@@ -1,0 +1,13 @@
+# Secrets and personal data never leave this machine
+.env
+profiles/local/
+data/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+*.egg-info/
