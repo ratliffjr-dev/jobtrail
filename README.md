@@ -20,7 +20,7 @@ A **local-first job search assistant**. It pulls listings from public job-board 
 
 | # | Ticket | Status |
 |---|---|---|
-| 0 | Role research (keyword profiles) | ⏳ |
+| 0 | Role research (keyword profiles) | ✅ |
 | 1 | Listing aggregation from public APIs | ⏳ |
 | 2 | Tailoring resume bullets to a posting | ⏳ |
 | 3 | Application tracker | ⏳ |
