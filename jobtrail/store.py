@@ -61,9 +61,15 @@ class Store:
         return new, seen
 
     def jobs(self, profile: str) -> list[sqlite3.Row]:
+        """Stored jobs, newest first. `ref` is a short number to pick a job by (SQLite's rowid)."""
         return self.db.execute(
-            "SELECT * FROM jobs WHERE profile = ? ORDER BY posted_at DESC, title", (profile,)
+            "SELECT rowid AS ref, * FROM jobs WHERE profile = ? ORDER BY posted_at DESC, title", (profile,)
         ).fetchall()
+
+    def job(self, profile: str, ref: int) -> sqlite3.Row | None:
+        return self.db.execute(
+            "SELECT rowid AS ref, * FROM jobs WHERE profile = ? AND rowid = ?", (profile, ref)
+        ).fetchone()
 
     def close(self) -> None:
         self.db.close()

@@ -3,11 +3,15 @@ from __future__ import annotations
 
 import argparse
 import sys
+from pathlib import Path
 
-from jobtrail import config, sources
+from jobtrail import ai, config, http, sources
+from jobtrail.bullets import BulletError, load_bullets
 from jobtrail.keywords import frequency
 from jobtrail.profiles import ProfileError, list_profiles, load_profile
+from jobtrail.review import VERDICTS, review
 from jobtrail.store import Store
+from jobtrail.tailor import tailor
 
 
 def _profile_or_exit(name: str):
@@ -78,9 +82,9 @@ def cmd_jobs(args) -> int:
     for row in rows[: args.limit]:
         where = "Remote" if row["remote"] else (row["location"] or "-")
         date = row["posted_at"] or " " * 10
-        print(f"  {date}  {row['company'][:18]:<18} {row['title'][:55]:<55} {where[:25]}")
+        print(f"  #{row['ref']:<4} {date}  {row['company'][:18]:<18} {row['title'][:55]:<55} {where[:25]}")
     shown = f" (showing {args.limit})" if len(rows) > args.limit else ""
-    print(f"\n{len(rows)} jobs stored for {profile.name}{shown}")
+    print(f"\n{len(rows)} jobs stored for {profile.name}{shown}. Tailor one with: jobtrail tailor --job <#>")
     return 0
 
 
@@ -97,6 +101,89 @@ def cmd_keywords(args) -> int:
     for f in frequency(texts, profile.keywords):
         term = f.keyword.term[:25]
         print(f"  {term:<26}{f.keyword.weight:>6}{f.postings:>10}{f.percent:>6.0f}%   {f.suggestion}")
+    return 0
+
+
+def _posting(args, profile) -> tuple[str, str] | None:
+    """(heading, text) for the job to tailor to: a stored job by #, or a text file."""
+    if args.file:
+        try:
+            return f"posting in {args.file}", Path(args.file).read_text(encoding="utf-8")
+        except OSError as exc:
+            print(f"✗ Can't read {args.file}: {exc.strerror}")
+            return None
+    store = _store()
+    row = store.job(profile.name, args.job)
+    store.close()
+    if row is None:
+        print(f"✗ No job #{args.job} for {profile.name}. See: jobtrail jobs --profile {profile.name}")
+        return None
+    return f"{row['title']} at {row['company']} (#{row['ref']})", f"{row['title']}\n{row['description']}"
+
+
+def cmd_tailor(args) -> int:
+    profile = _profile_or_exit(args.profile)
+    try:
+        bullets = load_bullets(args.bullets)
+    except BulletError as exc:
+        print(f"✗ {exc}")
+        return 1
+    posting = _posting(args, profile)
+    if posting is None:
+        return 1
+    heading, text = posting
+    result = tailor(text, profile.keywords, bullets, top=args.top)
+
+    print(f"Tailoring for: {heading}")
+    if not result.asked:
+        print("The posting mentions none of this profile's keywords. Is it the right profile?")
+        return 0
+    print("Posting asks for: " + ", ".join(f"{k.term}({k.weight})" for k in result.asked))
+
+    url, model = ai.settings()
+    use_ai = args.ai
+    if use_ai and not url:
+        print("\n! --ai needs OLLAMA_URL in .env. Using keyword-only tailoring.")
+        use_ai = False
+
+    print(f"\nYour strongest bullets ({len(result.picks)} of {len(bullets)}; "
+          "score = total weight of the posting keywords each one shows):")
+    if not result.picks:
+        print("  None of your bullets show this posting's keywords.")
+    tally = {"use": 0, "check": 0, "blocked": 0}
+    for n, pick in enumerate(result.picks, 1):
+        print(f"  {n}. [{pick.score}] {pick.bullet.text}")
+        print(f"         covers: {', '.join(k.term for k in pick.covers)}")
+        if not use_ai:
+            continue
+        try:
+            candidate = ai.rephrase(pick.bullet.text, [k.term for k in pick.covers], url, model)
+        except http.FetchError as exc:
+            print(f"\n! Local AI unavailable ({exc}). Continuing keyword-only.")
+            use_ai = False
+            continue
+        verdict = review(pick.bullet.text, candidate, profile.keywords, pick.covers)
+        tally[verdict.verdict] += 1
+        print(f"     🤖 {verdict.candidate}")
+        label = f"{verdict.emoji} {verdict.verdict}"
+        lines = verdict.blocks or verdict.warnings
+        print(f"        {label}" + (f": {lines[0]}" if lines else ""))
+        for line in lines[1:]:
+            print(f"        {' ' * (len(verdict.verdict) + 5)}{line}")
+        for note in verdict.notes:
+            print(f"        ℹ️  {note}")
+        print(f"        → {verdict.advice}")
+
+    if any(tally.values()):
+        print("\n🤖 AI review: " + " · ".join(f"{n} {VERDICTS[v]} {v}" for v, n in tally.items()))
+        print("   The AI suggests. You decide: nothing goes on a resume without your own read.")
+
+    if result.gaps:
+        print("\nGaps: the posting asks for these, and none of your bullets show them:")
+        print("  " + ", ".join(f"{k.term}({k.weight})" for k in result.gaps))
+        print("  Only add a bullet for one if you have the real experience.")
+    else:
+        print("\nNo gaps: your bullets cover every keyword this posting asks for.")
     return 0
 
 
@@ -121,6 +208,16 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("keywords", help="how often each profile keyword appears in stored postings")
     p.add_argument("--profile", required=True)
     p.set_defaults(func=cmd_keywords)
+
+    p = sub.add_parser("tailor", help="pick and (optionally) rephrase your real bullets for one job")
+    p.add_argument("--profile", required=True)
+    which = p.add_mutually_exclusive_group(required=True)
+    which.add_argument("--job", type=int, metavar="#", help="a stored job's # from `jobtrail jobs`")
+    which.add_argument("--file", metavar="PATH", help="a job posting saved as a text file")
+    p.add_argument("--bullets", metavar="PATH", help="bullet bank (default: profiles/local/bullets.yml)")
+    p.add_argument("--top", type=int, default=5, help="how many bullets to pick (default 5)")
+    p.add_argument("--ai", action="store_true", help="rephrase with local Ollama, then review each rewrite")
+    p.set_defaults(func=cmd_tailor)
 
     args = parser.parse_args(argv)
     return args.func(args)
