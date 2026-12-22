@@ -1,0 +1,10 @@
+{"jobs": [
+  {"id": 101, "title": "Senior DevOps Engineer", "absolute_url": "https://boards.greenhouse.io/acme/jobs/101",
+   "location": {"name": "Remote - US"}, "updated_at": "2026-12-10T12:00:00-05:00",
+   "content": "&lt;p&gt;Build &lt;strong&gt;Terraform&lt;/strong&gt; modules and run Kubernetes (k8s) on AWS. CI/CD with GitHub Actions.&lt;/p&gt;"},
+  {"id": 102, "title": "Account Executive", "absolute_url": "https://boards.greenhouse.io/acme/jobs/102",
+   "location": {"name": "New York, NY"}, "updated_at": "2026-12-09T12:00:00-05:00",
+   "content": "&lt;p&gt;Sell advertising solutions.&lt;/p&gt;"},
+  {"id": 103, "title": "Director, Platform Engineer Org", "absolute_url": "https://boards.greenhouse.io/acme/jobs/103",
+   "location": {"name": "Remote"}, "updated_at": "2026-12-08T12:00:00-05:00", "content": "&lt;p&gt;Lead teams.&lt;/p&gt;"}
+]}
