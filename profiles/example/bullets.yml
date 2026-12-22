@@ -1,0 +1,20 @@
+# Bullet bank TEMPLATE. These are made-up examples.
+#
+#   mkdir -p profiles/local && cp profiles/example/bullets.yml profiles/local/bullets.yml
+#
+# Then replace them with your REAL bullets. profiles/local/ is git-ignored, so your
+# bank never gets committed. jobtrail only ever picks and rephrases what's written here;
+# it never adds experience you don't have.
+#
+# Tips: one accomplishment per bullet; name the actual tools; keep real numbers.
+# "from" is optional: where it happened.
+
+bullets:
+  - text: Automated patching for 40 Linux servers with Ansible, cutting maintenance windows in half.
+    from: Example Co, Systems Administrator
+  - text: Built CI/CD pipelines in GitHub Actions that lint, test and push Docker images on every merge.
+    from: Example Co, Systems Administrator
+  - text: Wrote Terraform modules for a VPC, EC2 and S3 setup, so new environments deploy in minutes.
+  - text: Set up Prometheus and Grafana monitoring with alerting and runbooks for the on-call team.
+  - text: Resolved Tier 2 tickets for 300 users across Windows, macOS and Active Directory.
+    from: Sample LLC, IT Support
