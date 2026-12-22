@@ -1,0 +1,7 @@
+{"jobs": [
+  {"id": "a1", "title": "Cloud Engineer", "jobUrl": "https://jobs.ashbyhq.com/gamma/a1", "location": "Washington, DC",
+   "isRemote": false, "isListed": true, "publishedAt": "2026-12-11T09:00:00.000+00:00",
+   "descriptionPlain": "AWS IAM, VPC design, Terraform."},
+  {"id": "a2", "title": "Platform Engineer", "jobUrl": "https://jobs.ashbyhq.com/gamma/a2", "location": "Remote",
+   "isRemote": true, "isListed": false, "publishedAt": "2026-12-11T09:00:00.000+00:00", "descriptionPlain": "Hidden."}
+]}
