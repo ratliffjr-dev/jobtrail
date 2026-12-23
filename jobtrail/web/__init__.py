@@ -25,8 +25,14 @@ HOST = "127.0.0.1"
 LOCAL_NAMES = {"127.0.0.1", "localhost"}
 
 
-def create_app(bullets_path: str | None = None) -> Flask:
+MAX_UPLOAD = 6 * 1024 * 1024      # Flask refuses bigger request bodies outright (413)
+
+
+def create_app(bullets_path: str | None = None, resume_path: str | None = None) -> Flask:
+    from jobtrail.web import resume_pages
+
     app = Flask(__name__, template_folder=str(Path(__file__).parent / "templates"))
+    app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD
     app.secret_key = secrets.token_urlsafe(32)
     app.config["CSRF_TOKEN"] = secrets.token_urlsafe(32)
     packets: dict[int, packet.Packet] = {}       # latest packet per job, for this session
@@ -163,4 +169,5 @@ def create_app(bullets_path: str | None = None) -> Flask:
             abort(404, "No packet file yet.")
         return send_file(p.path, as_attachment=True, download_name=p.path.name, mimetype="text/markdown")
 
+    resume_pages.register(app, bullets_path, resume_path)
     return app
