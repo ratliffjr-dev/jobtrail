@@ -50,6 +50,16 @@
     </div>
 
     <div class="panel">
+      <h2>Tailored resume</h2>
+      <form method="post" action="{{ url_for('build_resume', ref=job.ref) }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="small"><input type="checkbox" name="ai"> let local AI tighten bullets (only ✅ ones are used)</label>
+        <p><button type="submit">Build tailored resume</button></p>
+      </form>
+      <p class="small muted">Uses only your saved details and bullets (<a href="{{ url_for('resume_home') }}">My resume</a>). Saves a PDF under data/resumes/.</p>
+    </div>
+
+    <div class="panel">
       <h2>Move</h2>
       {% if allowed %}
       <form method="post" action="{{ url_for('move', ref=job.ref) }}">

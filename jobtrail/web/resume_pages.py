@@ -8,12 +8,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from flask import Flask, flash, redirect, render_template, request, url_for
+from flask import Flask, abort, flash, redirect, render_template, request, send_file, url_for
 
-from jobtrail import ai, importer
+from jobtrail import ai, builder, config, importer
 from jobtrail import resume as res
 from jobtrail.bullets import DEFAULT_PATH as BULLETS_PATH
 from jobtrail.bullets import Bullet, BulletError, load_bullets
+from jobtrail.profiles import ProfileError, load_profile
 
 
 def _lines(text: str | None) -> list[str]:
@@ -43,7 +44,7 @@ def draft_from_saved(resume: res.Resume, bank: list[Bullet]) -> importer.Draft:
     return draft
 
 
-def register(app: Flask, bullets_path: str | None, resume_path: str | None) -> None:
+def register(app: Flask, bullets_path: str | None, resume_path: str | None, store) -> None:
     bullets_file = Path(bullets_path) if bullets_path else BULLETS_PATH
     resume_file = Path(resume_path) if resume_path else res.DEFAULT_PATH
     state: dict[str, importer.Draft] = {}         # the draft being reviewed (this is a one-person app)
@@ -140,3 +141,44 @@ def register(app: Flask, bullets_path: str | None, resume_path: str | None) -> N
         state.clear()
         flash(summary + " Previous versions were kept as .bak files.", "ok")
         return redirect(url_for("resume_home"))
+
+    # ---- part 2: build a tailored resume for one job ------------------------------------------
+    built: dict[int, tuple[builder.Tailored, Path]] = {}
+
+    @app.post("/job/<int:ref>/resume")
+    def build_resume(ref: int):
+        resume, bank = saved()
+        if resume is None:
+            flash("Add your resume details first: My resume → Import a resume.", "error")
+            return redirect(url_for("job", ref=ref))
+        with store() as s:
+            job = s.by_ref(ref)
+        if job is None:
+            abort(404, f"No job #{ref}.")
+        try:
+            profile = load_profile(job["profile"])
+        except ProfileError as exc:
+            flash(str(exc), "error")
+            return redirect(url_for("job", ref=ref))
+        rephrase, note = ai.rephraser(request.form.get("ai") == "on")
+        if note:
+            flash(note, "error")
+        t = builder.build(job, profile, resume, bank, rephrase=rephrase)
+        from jobtrail import pdf  # fpdf2 loads only when a PDF is made
+        built[ref] = (t, pdf.write(t, config.data_dir() / "resumes"))
+        return redirect(url_for("show_resume", ref=ref))
+
+    @app.get("/job/<int:ref>/resume")
+    def show_resume(ref: int):
+        if ref not in built:
+            flash("No tailored resume yet in this session. Build one below.", "error")
+            return redirect(url_for("job", ref=ref))
+        t, path = built[ref]
+        return render_template("tailored.html", t=t, r=t.resume, path=path)
+
+    @app.get("/job/<int:ref>/resume.pdf")
+    def download_resume(ref: int):
+        if ref not in built or not built[ref][1].is_file():
+            abort(404, "No resume PDF yet.")
+        path = built[ref][1]
+        return send_file(path, as_attachment=True, download_name=path.name, mimetype="application/pdf")
