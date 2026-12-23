@@ -1,6 +1,8 @@
 # Cloud / DevOps Engineer
 # weight 3 = core requirement in most postings · 2 = common · 1 = nice to have
 # Weights are a starting point; Ticket 1 adds a frequency report to check them against real postings.
+# implies: using this keyword proves those too (EC2 is AWS; Terraform is infrastructure as code).
+# It only applies to YOUR bullets, never to the posting: a posting asking for Terraform doesn't ask for AWS.
 name: cloud-devops
 display_name: Cloud / DevOps Engineer
 
@@ -18,33 +20,33 @@ exclude_titles: [Principal, Staff, Director, Manager, Head of, VP]
 keywords:
   cloud:
     - { term: AWS, weight: 3, aliases: [Amazon Web Services] }
-    - { term: EC2, weight: 2 }
-    - { term: S3, weight: 2 }
+    - { term: EC2, weight: 2, implies: [AWS] }
+    - { term: S3, weight: 2, implies: [AWS] }
     - { term: IAM, weight: 3, aliases: [identity and access management] }
-    - { term: VPC, weight: 2, aliases: [networking in AWS] }
-    - { term: CloudWatch, weight: 2 }
+    - { term: VPC, weight: 2, aliases: [networking in AWS], implies: [AWS] }
+    - { term: CloudWatch, weight: 2, implies: [AWS, monitoring] }
     - { term: Lambda, weight: 1, aliases: [serverless] }
     - { term: Azure, weight: 1 }
     - { term: GCP, weight: 1, aliases: [Google Cloud] }
   infrastructure_as_code:
-    - { term: Terraform, weight: 3 }
+    - { term: Terraform, weight: 3, implies: [infrastructure as code] }
     - { term: infrastructure as code, weight: 3, aliases: [IaC] }
-    - { term: CloudFormation, weight: 2 }
-    - { term: Ansible, weight: 2 }
+    - { term: CloudFormation, weight: 2, implies: [infrastructure as code, AWS] }
+    - { term: Ansible, weight: 2, implies: [automation] }
   containers:
     - { term: Docker, weight: 3, aliases: [containers, containerization] }
     - { term: Kubernetes, weight: 3, aliases: [k8s] }
-    - { term: Helm, weight: 2 }
-    - { term: EKS, weight: 2 }
+    - { term: Helm, weight: 2, implies: [Kubernetes] }
+    - { term: EKS, weight: 2, implies: [Kubernetes, AWS] }
   ci_cd:
     - { term: CI/CD, weight: 3, aliases: [continuous integration, continuous delivery, continuous deployment] }
-    - { term: GitHub Actions, weight: 2 }
-    - { term: Jenkins, weight: 2 }
-    - { term: GitLab CI, weight: 1 }
+    - { term: GitHub Actions, weight: 2, implies: [CI/CD, Git] }
+    - { term: Jenkins, weight: 2, implies: [CI/CD] }
+    - { term: GitLab CI, weight: 1, implies: [CI/CD, Git] }
   observability:
     - { term: monitoring, weight: 2, aliases: [observability] }
-    - { term: Prometheus, weight: 2 }
-    - { term: Grafana, weight: 2 }
+    - { term: Prometheus, weight: 2, implies: [monitoring] }
+    - { term: Grafana, weight: 2, implies: [monitoring] }
     - { term: alerting, weight: 2 }
     - { term: logging, weight: 1, aliases: [ELK, Loki] }
   scripting_and_os:

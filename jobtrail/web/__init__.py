@@ -16,7 +16,7 @@ from pathlib import Path
 
 from flask import Flask, abort, flash, redirect, render_template, request, send_file, url_for
 
-from jobtrail import ai, config, manual, packet, tracker
+from jobtrail import ai, ats, config, manual, packet, tracker
 from jobtrail.bullets import BulletError, load_bullets
 from jobtrail.profiles import ProfileError, list_profiles, load_profile
 from jobtrail.store import Store
@@ -56,7 +56,8 @@ def create_app(bullets_path: str | None = None) -> Flask:
 
     @app.context_processor
     def helpers():
-        return {"csrf": app.config["CSRF_TOKEN"], "icons": tracker.ICONS, "statuses": tracker.STATUSES}
+        return {"csrf": app.config["CSRF_TOKEN"], "icons": tracker.ICONS, "statuses": tracker.STATUSES,
+                "levels": ats.LEVELS, "title_mark": packet.TITLE_MARK, "covers_text": packet.covers_text}
 
     def job_or_404(s: Store, ref: int):
         job = s.by_ref(ref)
