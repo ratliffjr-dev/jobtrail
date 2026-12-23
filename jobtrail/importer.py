@@ -216,6 +216,14 @@ def _looks_like_header(line: str) -> bool:
     return len(line) < 60 and bool(words) and caps / len(words) >= 0.6
 
 
+_MID_PHRASE = re.compile(r"(?:[,;:/-]|\b(?:and|or|the|a|an|to|of|with|for|in|on|by|at|from))$", re.IGNORECASE)
+
+
+def _is_short_label(line: str) -> bool:
+    """'k8s-zero-downtime-app', 'Washington, DC': short, no sentence ending, a few words at most."""
+    return len(line) < 40 and not _ends_sentence(line) and len(line.split()) <= 5
+
+
 def _ends_sentence(text: str) -> bool:
     return text.rstrip().endswith((".", "!", "?"))
 
@@ -240,6 +248,8 @@ def parse(text: str) -> Draft:
         pending.clear()
         return bucket
 
+    # Without bullet characters, a new sentence and a wrapped line look alike, so be stricter.
+    has_markers = any(_BULLET.match(ln) for ln in lines)
     for line in lines:
         heading = _heading(line) if line else None
         if heading:
@@ -254,24 +264,35 @@ def parse(text: str) -> Draft:
         else:  # experience / projects
             is_bullet = bool(_BULLET.match(line))
             clean = _BULLET.sub("", line)
-            if is_bullet:
+            header_like = bool(_DATES.search(line)) or _looks_like_header(clean) or _is_short_label(clean)
+            single_token = " " not in clean and not _ends_sentence(clean)   # "k8s-zero-downtime-app", "wotd"
+            if (
+                not is_bullet
+                and current
+                and current[-1]
+                and not _ends_sentence(current[-1])
+                and not pending
+                and not _DATES.search(line)
+                and not single_token
+                and (clean[:1].islower() or _MID_PHRASE.search(current[-1])
+                     or (has_markers and len(current[-1]) > 60 and not header_like))
+            ):
+                current[-1] = f"{current[-1]} {clean}"  # a wrapped line of the same bullet
+            elif not is_bullet and current == [] and _CITY.fullmatch(clean):
+                role = (resume.experience if section == "experience" else resume.projects)[-1]
+                role.location = role.location or clean  # "Washington, DC" right under a role header
+            elif is_bullet or not header_like:
+                # a bullet, or a full sentence with no bullet character (some PDFs draw bullets as shapes)
                 if pending:  # header lines just above: a new role starts
                     current = open_role(section)
                 elif current is None:  # bullets with no header: keep them, unassigned
                     current = draft.loose
                 current.append(clean)
-            elif (
-                current
-                and current[-1]
-                and not _ends_sentence(current[-1])
-                and not pending
-                and not _DATES.search(line)
-                and (clean[:1].islower() or (len(current[-1]) > 60 and not _looks_like_header(clean)))
-            ):
-                current[-1] = f"{current[-1]} {clean}"  # a wrapped line of the same bullet
             else:
                 pending.append(clean)
                 current = None
+                if section == "experience" and _DATES.search(line):
+                    current = open_role(section)  # the dates line closes a role header
     if pending and section in ("experience", "projects"):
         open_role(section)
 
@@ -286,10 +307,16 @@ def parse(text: str) -> Draft:
     loc = _CITY.search(_EMAIL.sub(" ", " | ".join(header[1:])))
     resume.location = loc.group(0) if loc else ""
     resume.summary = " ".join(body["summary"])
-    skills: list[str] = []
-    for line in body["skills"]:
-        skills += split_skills(_BULLET.sub("", line))
-    resume.skills = list(dict.fromkeys(skills))
+    # join wrapped lines first: a skill like "AWS (EC2, S3, ...)" can span a line break
+    blob = ""
+    for line in (_BULLET.sub("", ln) for ln in body["skills"]):
+        if not blob:
+            blob = line
+        elif blob.rstrip().endswith((",", "(", "|", ";")) or blob.count("(") > blob.count(")"):
+            blob += " " + line
+        else:
+            blob += ", " + line                  # a new line is a new item (or a new "Category:")
+    resume.skills = list(dict.fromkeys(split_skills(blob)))
     resume.education = [_BULLET.sub("", ln) for ln in body["education"]]
     resume.certifications = [_BULLET.sub("", ln) for ln in body["certifications"]]
     if not resume.experience and not draft.loose:

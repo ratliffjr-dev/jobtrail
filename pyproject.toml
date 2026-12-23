@@ -3,7 +3,7 @@ name = "jobtrail"
 version = "0.1.0"
 description = "Local-first job search assistant: aggregate listings from public job-board APIs, tailor resume bullets, track applications. A person always does the submitting."
 requires-python = ">=3.11"
-dependencies = ["pyyaml>=6", "defusedxml>=0.7", "flask>=3", "pypdf>=5"]
+dependencies = ["pyyaml>=6", "defusedxml>=0.7", "flask>=3", "pypdf>=5", "fpdf2>=2.7"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-cov>=6", "ruff>=0.6"]
