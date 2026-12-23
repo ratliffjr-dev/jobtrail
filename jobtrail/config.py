@@ -17,6 +17,11 @@ def load_dotenv(path: Path = Path(".env")) -> None:
 
 
 def data_dir() -> Path:
-    path = Path(os.environ.get("JOBTRAIL_DATA", "data"))
+    """The data folder as an absolute path, so every part of jobtrail agrees on where it is.
+
+    A relative JOBTRAIL_DATA (like ./data) is resolved against the current folder once, here.
+    Left relative, Flask's send_file would look for it inside the jobtrail/web package instead.
+    """
+    path = Path(os.environ.get("JOBTRAIL_DATA", "data")).expanduser().resolve()
     path.mkdir(parents=True, exist_ok=True)
     return path
