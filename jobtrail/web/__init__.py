@@ -16,9 +16,9 @@ from pathlib import Path
 
 from flask import Flask, abort, flash, redirect, render_template, request, send_file, url_for
 
-from jobtrail import ai, config, packet, tracker
+from jobtrail import ai, config, manual, packet, tracker
 from jobtrail.bullets import BulletError, load_bullets
-from jobtrail.profiles import ProfileError, load_profile
+from jobtrail.profiles import ProfileError, list_profiles, load_profile
 from jobtrail.store import Store
 
 HOST = "127.0.0.1"
@@ -85,6 +85,24 @@ def create_app(bullets_path: str | None = None) -> Flask:
             rows = [r for r in rows if q in f"{r['title']} {r['company']} {r['location'] or ''}".lower()]
         return render_template("jobs.html", rows=rows[:300], total=len(rows), counts=counts,
                                status=status, profile=profile, q=q, profiles=profiles)
+
+    @app.route("/add", methods=["GET", "POST"])
+    def add():
+        form = request.form if request.method == "POST" else {}
+        if request.method == "POST":
+            try:
+                job = manual.make_job(form.get("title", ""), form.get("company", ""), form.get("url", ""),
+                                      form.get("description", ""), form.get("location", ""),
+                                      True if form.get("remote") == "on" else None)
+                with store() as s:
+                    ref, new = manual.add(s, form.get("profile", ""), job)
+            except manual.ManualError as exc:
+                flash(str(exc), "error")
+            else:
+                flash(f"Added #{ref} {job.title} at {job.company}." if new
+                      else f"Already stored as #{ref} (same link).", "ok")
+                return redirect(url_for("job", ref=ref))
+        return render_template("add.html", form=form, profiles=list_profiles())
 
     @app.get("/job/<int:ref>")
     def job(ref: int):

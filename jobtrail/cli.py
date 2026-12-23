@@ -7,7 +7,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from jobtrail import ai, config, http, packet, sources, tracker
+from jobtrail import ai, config, http, manual, packet, sources, tracker
 from jobtrail.bullets import BulletError, load_bullets
 from jobtrail.keywords import frequency
 from jobtrail.profiles import ProfileError, list_profiles, load_profile
@@ -313,6 +313,42 @@ def cmd_packet(args) -> int:
     return 0
 
 
+def cmd_add(args) -> int:
+    if args.file:
+        try:
+            description = Path(args.file).read_text(encoding="utf-8")
+        except OSError as exc:
+            print(f"✗ Can't read {args.file}: {exc.strerror}")
+            return 1
+    elif args.description is not None:
+        description = args.description
+    elif sys.stdin.isatty():
+        print("Paste the job description, then press Enter and Ctrl+D (or Ctrl+D twice) to finish:")
+        description = sys.stdin.read()
+    else:
+        description = sys.stdin.read()          # piped in: cat posting.txt | jobtrail add ...
+    try:
+        job = manual.make_job(args.title, args.company, args.url, description,
+                              args.location or "", True if args.remote else None)
+        store = _store()
+        try:
+            ref, new = manual.add(store, args.profile, job)
+        finally:
+            store.close()
+    except manual.ManualError as exc:
+        print(f"✗ {exc}")
+        return 1
+    if new:
+        print(f"✓ Added #{ref} {job.title} at {job.company} (manual, {args.profile})")
+    else:
+        print(f"• Already stored as #{ref} {job.title} at {job.company} (same link)")
+    if not job.description:
+        print("  ! No description saved, so tailoring has nothing to match. Re-add with --file.")
+    print(f"  link: {job.url}")
+    print(f"  next: jobtrail tailor --profile {args.profile} --job {ref}   ·   jobtrail packet {ref}")
+    return 0
+
+
 def cmd_web(args) -> int:
     from jobtrail.web import HOST, create_app  # Flask loads only when the web app is used
 
@@ -381,6 +417,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--top", type=int, default=5)
     p.add_argument("--ai", action="store_true", help="add reviewed AI suggestions from local Ollama")
     p.set_defaults(func=cmd_packet)
+
+    p = sub.add_parser("add", help="add a job by hand (you paste the description; nothing is fetched)")
+    p.add_argument("--profile", required=True)
+    p.add_argument("--title", required=True)
+    p.add_argument("--company", required=True)
+    p.add_argument("--url", required=True, help="the posting's link (stored as a link only)")
+    p.add_argument("--location", help="e.g. Remote, or Baltimore, MD")
+    p.add_argument("--remote", action="store_true", help="mark it remote")
+    text = p.add_mutually_exclusive_group()
+    text.add_argument("--file", metavar="PATH", help="read the description from a text file")
+    text.add_argument("--description", metavar="TEXT", help="the description as one argument")
+    p.set_defaults(func=cmd_add)
 
     p = sub.add_parser("web", help="open the local web app (binds to 127.0.0.1 only)")
     p.add_argument("--port", type=int, default=5000)
