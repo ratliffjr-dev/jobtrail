@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="pipeline">
+  <a class="chip {% if not status %}active{% endif %}" href="{{ url_for('jobs', profile=profile, q=q) }}">All <b>{{ counts.values()|sum }}</b></a>
+  {% for s in statuses %}
+    <a class="chip {% if status == s %}active{% endif %}" href="{{ url_for('jobs', status=s, profile=profile, q=q) }}">{{ icons[s] }} {{ s }} <b>{{ counts.get(s, 0) }}</b></a>
+  {% endfor %}
+</div>
+
+<div class="panel">
+  <form class="row" method="get" action="{{ url_for('jobs') }}">
+    {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+    <input type="search" name="q" value="{{ q }}" placeholder="Search title, company, location" style="flex:1; min-width:220px">
+    <select name="profile">
+      <option value="">All profiles</option>
+      {% for name in profiles %}<option value="{{ name }}" {% if name == profile %}selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+    <button type="submit">Filter</button>
+  </form>
+</div>
+
+<div class="panel">
+  {% if rows %}
+  <table>
+    <thead><tr><th>#</th><th>Status</th><th>Company</th><th>Title</th><th>Where</th><th>Posted</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td class="muted">{{ r.ref }}</td>
+        <td>{{ icons[r.status] }} <span class="small">{{ r.status }}</span></td>
+        <td>{{ r.company }}</td>
+        <td><a href="{{ url_for('job', ref=r.ref) }}">{{ r.title }}</a></td>
+        <td class="small">{{ "Remote" if r.remote else (r.location or "—") }}</td>
+        <td class="small muted">{{ r.posted_at or "" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="small muted">{{ total }} job(s){% if total > rows|length %}, showing the first {{ rows|length }}{% endif %}.</p>
+  {% else %}
+  <p class="muted">No jobs here yet. Run <code>jobtrail fetch --profile &lt;name&gt;</code> in your terminal.</p>
+  {% endif %}
+</div>
+{% endblock %}

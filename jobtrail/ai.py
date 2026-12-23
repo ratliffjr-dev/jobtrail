@@ -58,3 +58,13 @@ def rephrase(bullet: str, focus: Sequence[str], url: str, model: str,
     if not isinstance(data, dict) or not isinstance(data.get("response"), str):
         raise http.FetchError("unexpected reply from Ollama")
     return clean(data["response"])
+
+
+def rephraser(enabled: bool):
+    """(rephrase function, "") for packet.build, or (None, reason) when AI is off or not set up."""
+    if not enabled:
+        return None, ""
+    url, model = settings()
+    if not url:
+        return None, "AI needs OLLAMA_URL in .env. Showing your originals only."
+    return (lambda bullet, focus: rephrase(bullet, focus, url, model)), ""
