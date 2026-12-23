@@ -13,12 +13,8 @@
 </div>
 
 <div class="panel">
-  <h2>Match: {{ p.percent }}% <span class="muted small">({{ p.weight_covered }} of {{ p.weight_total }} keyword weight)</span></h2>
-  <div class="row">
-    {% for k in p.asked %}
-      <span class="chip kw {{ 'have' if k in p.covered else 'gap' }}">{{ '✅' if k in p.covered else '➖' }} {{ k.term }} <span class="muted">{{ k.weight }}</span></span>
-    {% endfor %}
-  </div>
+  <h2>ATS view</h2>
+  {% with r = p.ats %}{% include "_ats.html" %}{% endwith %}
   {% if p.gaps %}<p class="small muted">Gaps are only worth addressing if you have the real experience.</p>{% endif %}
 </div>
 
@@ -27,7 +23,7 @@
   {% if p.ai_note %}<div class="notice small">{{ p.ai_note }}</div>{% endif %}
   {% for b in p.bullets %}
     <div class="bullet {{ b.review.verdict if b.review else '' }}">
-      <span class="label">{{ loop.index }} · score {{ b.pick.score }} · {{ b.pick.covers|map(attribute='term')|join(', ') }}</span>
+      <span class="label">{{ loop.index }} · score {{ b.pick.score }} · {{ covers_text(b.pick) }}</span>
       <p><b>Your original:</b> {{ b.pick.bullet.text }}</p>
       {% if b.review and b.review.unchanged %}
         <p class="small muted">ℹ️ The AI kept this bullet as is. Your original stands.</p>

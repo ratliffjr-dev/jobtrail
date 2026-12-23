@@ -7,7 +7,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from jobtrail import ai, config, http, manual, packet, sources, tracker
+from jobtrail import ai, ats, config, http, manual, packet, sources, tracker
 from jobtrail.bullets import BulletError, load_bullets
 from jobtrail.keywords import frequency
 from jobtrail.profiles import ProfileError, list_profiles, load_profile
@@ -123,6 +123,25 @@ def _posting(args, profile) -> tuple[str, str] | None:
     return f"{row['title']} at {row['company']} (#{row['ref']})", f"{row['title']}\n{row['description']}"
 
 
+def print_ats(r: ats.Report) -> None:
+    """The ATS view, compact: levels, coverage, title, then knockouts to check."""
+    got, total = r.required
+    target = f' ("{r.title_target}")' if r.title_match != "none" and r.title_target else ""
+    print("\nATS view (best guess from the posting's wording; a recruiter decides):")
+    print(f"  hard skills {r.hard_skills}%  ·  required {got}/{total}  ·  "
+          f"title {packet.TITLE_MARK[r.title_match]}{target}")
+    for level in ("required", "mentioned", "preferred"):
+        items = r.by_level(level)
+        if items:
+            shown = ", ".join(f"{a.mark} {a.keyword.term}" + (f" (via {a.via})" if a.via else "")
+                              for a in items)
+            print(f"  {ats.LEVELS[level]} {level:<9} {shown}")
+    if r.knockouts:
+        print("  ⚠️  knockouts to check yourself:")
+        for k in r.knockouts:
+            print(f'     {k.kind}: "{k.quote}"')
+
+
 def cmd_tailor(args) -> int:
     profile = _profile_or_exit(args.profile)
     try:
@@ -140,7 +159,8 @@ def cmd_tailor(args) -> int:
     if not result.asked:
         print("The posting mentions none of this profile's keywords. Is it the right profile?")
         return 0
-    print("Posting asks for: " + ", ".join(f"{k.term}({k.weight})" for k in result.asked))
+    title, _, body = text.partition("\n")
+    print_ats(ats.report(title, body, profile.keywords, result, profile.titles))
 
     url, model = ai.settings()
     use_ai = args.ai
@@ -155,7 +175,7 @@ def cmd_tailor(args) -> int:
     tally = {"use": 0, "check": 0, "blocked": 0}
     for n, pick in enumerate(result.picks, 1):
         print(f"  {n}. [{pick.score}] {pick.bullet.text}")
-        print(f"         covers: {', '.join(k.term for k in pick.covers)}")
+        print(f"         covers: {packet.covers_text(pick)}")
         if not use_ai:
             continue
         try:
