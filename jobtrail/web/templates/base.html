@@ -47,7 +47,7 @@
   .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
   .grid { display: grid; grid-template-columns: 1fr 340px; gap: 18px; }
   @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
-  .flash { padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; border: 1px solid var(--line); }
+  .flash { white-space: pre-line; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; border: 1px solid var(--line); }
   .flash.ok { border-color: var(--ok); } .flash.error { border-color: var(--bad); }
   .bullet { border-left: 3px solid var(--line); padding: 4px 0 4px 14px; margin: 14px 0; }
   .bullet.use { border-color: var(--ok); } .bullet.check { border-color: var(--warn); } .bullet.blocked { border-color: var(--bad); }

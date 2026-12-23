@@ -97,6 +97,10 @@ class Store:
 
     # ---- Ticket 3: tracker -----------------------------------------------------------
 
+    def ref_of(self, job_id: str) -> int | None:
+        row = self.db.execute("SELECT rowid FROM jobs WHERE id = ?", (job_id,)).fetchone()
+        return row[0] if row else None
+
     def by_ref(self, ref: int) -> sqlite3.Row | None:
         """One job with its current status, by the # that `jobtrail jobs` shows."""
         return self.db.execute(TRACKED + " WHERE j.rowid = ?", (ref,)).fetchone()

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Add a job · jobtrail{% endblock %}
+{% block content %}
+<p class="small"><a href="{{ url_for('jobs') }}">← all jobs</a></p>
+<div class="panel">
+  <h1>Add a job</h1>
+  <p class="muted small">For postings jobtrail doesn't fetch. Paste the description yourself: jobtrail never downloads the page at the link (rule 2). The link is stored only so you can apply there; tracking parameters like utm_source are removed.</p>
+  <form method="post" action="{{ url_for('add') }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="row" style="margin:12px 0">
+      <label class="small">Profile<br>
+        <select name="profile">
+          {% for name in profiles %}<option value="{{ name }}" {% if form.get('profile') == name %}selected{% endif %}>{{ name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="small" style="flex:1">Title<br><input type="text" name="title" value="{{ form.get('title', '') }}" required style="width:100%"></label>
+      <label class="small" style="flex:1">Company<br><input type="text" name="company" value="{{ form.get('company', '') }}" required style="width:100%"></label>
+    </div>
+    <div class="row" style="margin:12px 0">
+      <label class="small" style="flex:2">Link to the posting<br><input type="text" name="url" value="{{ form.get('url', '') }}" placeholder="https://" required style="width:100%"></label>
+      <label class="small" style="flex:1">Location<br><input type="text" name="location" value="{{ form.get('location', '') }}" placeholder="Remote, or City, ST" style="width:100%"></label>
+      <label class="small"><br><input type="checkbox" name="remote" {% if form.get('remote') %}checked{% endif %}> Remote</label>
+    </div>
+    <label class="small">Job description (paste it in)<br>
+      <textarea name="description" rows="14" style="width:100%; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:10px; font:inherit">{{ form.get('description', '') }}</textarea>
+    </label>
+    <p><button type="submit">Add job</button></p>
+  </form>
+</div>
+{% endblock %}
