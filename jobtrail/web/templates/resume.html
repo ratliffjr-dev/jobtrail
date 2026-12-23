@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}My resume · jobtrail{% endblock %}
+{% block content %}
+<div class="panel">
+  <h1>My resume</h1>
+  <p class="muted small">Your details and bullets stay on this computer, in <code>profiles/local/</code> (git-ignored). jobtrail uses them to tailor and, next, to build a resume for each job.</p>
+  {% if resume %}
+    <p><b>{{ resume.name or "(no name yet)" }}</b> · {{ resume.experience|length }} role(s) · {{ resume.projects|length }} project(s) · {{ bank|length }} bullets in your bank</p>
+    <a class="btn ghost" href="{{ url_for('resume_edit') }}">Edit my details</a>
+  {% else %}
+    <div class="notice small">No resume details yet. Upload your current resume below, and you'll review everything before it's saved.</div>
+    {% if bank %}<p class="small muted">You already have {{ bank|length }} bullets in your bank; imported bullets are added, never replacing them.</p>{% endif %}
+  {% endif %}
+</div>
+
+<div class="panel">
+  <h2>Import a resume</h2>
+  <form method="post" action="{{ url_for('resume_upload') }}" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <p><input type="file" name="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></p>
+    <p><label class="small"><input type="checkbox" name="ai"> let local AI sort a messy layout (it may only use text that's in your file)</label></p>
+    <p><button type="submit">Upload and review</button></p>
+  </form>
+  <p class="small muted">PDF or Word .docx, up to {{ max_mb }} MB. The file is read in memory and not kept. Nothing is saved until you review it.</p>
+</div>
+{% endblock %}

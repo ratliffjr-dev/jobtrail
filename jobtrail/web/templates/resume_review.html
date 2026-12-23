@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Review resume · jobtrail{% endblock %}
+{% macro roles(prefix, items, bullets, kind) %}
+  <input type="hidden" name="{{ prefix }}_count" value="{{ items|length }}">
+  {% for role in items + [none] %}
+    {% set i = loop.index0 %}
+    <div class="bullet" style="margin:16px 0">
+      <span class="label">{% if role %}{{ kind }} {{ i + 1 }}{% else %}add another {{ kind|lower }} (optional){% endif %}</span>
+      <div class="row">
+        <label class="field" style="flex:1"><span>{{ "Title" if kind == "Role" else "Name" }}</span><input type="text" name="{{ prefix }}{{ i }}_title" value="{{ role.title if role else '' }}" style="width:100%"></label>
+        {% if kind == "Role" %}
+        <label class="field" style="flex:1"><span>Company</span><input type="text" name="{{ prefix }}{{ i }}_company" value="{{ role.company if role else '' }}" style="width:100%"></label>
+        {% endif %}
+      </div>
+      <div class="row">
+        <label class="field" style="flex:1"><span>Location</span><input type="text" name="{{ prefix }}{{ i }}_location" value="{{ role.location if role else '' }}" style="width:100%"></label>
+        <label class="field" style="flex:1"><span>Dates</span><input type="text" name="{{ prefix }}{{ i }}_dates" value="{{ role.dates if role else '' }}" placeholder="Jan 2023 – Present" style="width:100%"></label>
+      </div>
+      <label class="field"><span>Bullets, one per line</span><textarea name="{{ prefix }}{{ i }}_bullets" rows="{{ [ (bullets[i]|length if role else 0) + 2, 3]|max }}">{% if role %}{{ bullets[i]|join('\n') }}{% endif %}</textarea></label>
+    </div>
+  {% endfor %}
+{% endmacro %}
+{% block content %}
+<p class="small"><a href="{{ url_for('resume_home') }}">← My resume</a></p>
+<form method="post" action="{{ url_for('resume_save') }}">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="mode" value="{{ mode }}">
+<div class="panel">
+  <h1>{{ "Edit your details" if mode == "edit" else "Review your imported resume" }}</h1>
+  {% if mode != "edit" %}
+  <p class="muted small">Sorted by {{ "your local AI" if d.method == "ai" else "rules" }}. Check every field; fix anything that landed in the wrong place. Nothing is saved until you press Save.</p>
+  {% endif %}
+  {% for note in d.notes %}<div class="notice small" style="margin-bottom:8px">{{ note }}</div>{% endfor %}
+  <div class="row">
+    <label class="field" style="flex:1"><span>Name</span><input type="text" name="name" value="{{ r.name }}" style="width:100%"></label>
+    <label class="field" style="flex:1"><span>Location</span><input type="text" name="location" value="{{ r.location }}" style="width:100%"></label>
+  </div>
+  <div class="row">
+    <label class="field" style="flex:1"><span>Email</span><input type="text" name="email" value="{{ r.email }}" style="width:100%"></label>
+    <label class="field" style="flex:1"><span>Phone</span><input type="text" name="phone" value="{{ r.phone }}" style="width:100%"></label>
+  </div>
+  <label class="field"><span>Links, one per line</span><textarea name="links" rows="2">{{ r.links|join('\n') }}</textarea></label>
+  <label class="field"><span>Summary</span><textarea name="summary" rows="3">{{ r.summary }}</textarea></label>
+  <label class="field"><span>Skills, separated by commas</span><textarea name="skills" rows="2">{{ r.skills|join(', ') }}</textarea></label>
+</div>
+<div class="panel"><h2>Experience</h2>{{ roles("exp", r.experience, d.bullets, "Role") }}</div>
+<div class="panel"><h2>Projects</h2>{{ roles("proj", r.projects, d.project_bullets, "Project") }}</div>
+<div class="panel">
+  <h2>Other</h2>
+  <label class="field"><span>Bullets not tied to a role (move them into a role above if you can)</span><textarea name="loose" rows="{{ [d.loose|length + 1, 2]|max }}">{{ d.loose|join('\n') }}</textarea></label>
+  <label class="field"><span>Education, one per line</span><textarea name="education" rows="2">{{ r.education|join('\n') }}</textarea></label>
+  <label class="field"><span>Certifications, one per line</span><textarea name="certifications" rows="2">{{ r.certifications|join('\n') }}</textarea></label>
+</div>
+{% if confirm_empty %}
+<div class="notice small" style="margin-bottom:12px"><label><input type="checkbox" name="confirm_empty"> Yes, remove all my saved roles and projects</label></div>
+{% endif %}
+<p class="row"><button type="submit">Save to my private files</button><a class="btn ghost" href="{{ url_for('resume_home') }}">Cancel</a></p>
+</form>
+{% endblock %}
