@@ -1,0 +1,25 @@
+# Resume details TEMPLATE, with made-up data.
+#
+# Easiest: upload your resume in the web app (jobtrail web -> My resume) and review it.
+# Or copy this file to profiles/local/resume.yml (git-ignored) and edit it by hand.
+# Bullets live in bullets.yml; a bullet's `from:` is "Company, Title" for a role,
+# or the project's name, so the builder can put it under the right heading.
+
+name: Jordan Example
+email: jordan@example.com
+phone: (410) 555-0134
+location: Baltimore, MD
+links:
+  - linkedin.com/in/jordan-example
+  - github.com/jordanex
+summary: Cloud engineer who builds CI/CD pipelines and observable infrastructure on AWS.
+skills: [AWS, Terraform, Docker, Kubernetes, Python, Bash]
+experience:
+  - { title: Cloud Engineer, company: Acme Cloud, location: Remote, dates: Jan 2023 – Present }
+  - { title: IT Support Specialist, company: Example Consulting, location: "Laurel, MD", dates: Jun 2019 – Dec 2022 }
+projects:
+  - { title: k8s-zero-downtime-app }
+education:
+  - B.S. Computer Science (in progress), Example State University
+certifications:
+  - AWS Certified Cloud Practitioner

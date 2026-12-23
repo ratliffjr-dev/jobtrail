@@ -57,6 +57,9 @@
   .timeline li { padding: 6px 0; border-bottom: 1px dashed var(--line); }
   .notice { background: var(--panel-2); border: 1px dashed var(--line); border-radius: 10px; padding: 12px 14px; }
   details summary { cursor: pointer; color: var(--accent); }
+  textarea { width:100%; background:var(--panel-2); color:var(--text); border:1px solid var(--line);
+             border-radius:8px; padding:9px 10px; font:inherit; }
+  .field { display:block; margin:8px 0; } .field > span { display:block; font-size:12px; color:var(--muted); }
   .desc { white-space: pre-wrap; max-height: 420px; overflow: auto; color: var(--muted); font-size: 14px; }
 </style>
 </head>
@@ -64,6 +67,7 @@
 <header>
   <a class="brand" href="{{ url_for('jobs') }}">🥾 jobtrail</a>
   <span class="tag">local-first job search · you do the submitting</span>
+  <nav style="margin-left:auto" class="row small"><a href="{{ url_for('jobs') }}">Jobs</a><a href="{{ url_for('resume_home') }}">My resume</a></nav>
 </header>
 <main>
   {% with messages = get_flashed_messages(with_categories=true) %}
