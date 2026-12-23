@@ -169,5 +169,5 @@ def create_app(bullets_path: str | None = None, resume_path: str | None = None) 
             abort(404, "No packet file yet.")
         return send_file(p.path, as_attachment=True, download_name=p.path.name, mimetype="text/markdown")
 
-    resume_pages.register(app, bullets_path, resume_path)
+    resume_pages.register(app, bullets_path, resume_path, store)
     return app

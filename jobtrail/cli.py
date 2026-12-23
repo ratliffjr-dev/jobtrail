@@ -7,7 +7,8 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from jobtrail import ai, ats, config, http, manual, packet, sources, tracker
+from jobtrail import ai, ats, builder, config, http, manual, packet, sources, tracker
+from jobtrail import resume as res
 from jobtrail.bullets import BulletError, load_bullets
 from jobtrail.keywords import frequency
 from jobtrail.profiles import ProfileError, list_profiles, load_profile
@@ -369,6 +370,65 @@ def cmd_add(args) -> int:
     return 0
 
 
+def print_built(t: builder.Tailored, path) -> None:
+    """What went into a tailored resume, and anything you should know before sending it."""
+    got, total = t.ats.required
+    print(f"  file: {path}")
+    print(f"  ATS on the finished resume: hard skills {t.ats.hard_skills}%  ·  required {got}/{total}  ·  "
+          f"title {packet.TITLE_MARK[t.ats.title_match]}")
+    for s in t.experience + t.projects:
+        extra = f" ({s.left_out} left out)" if s.left_out else ""
+        print(f"  {s.role.title or s.role.company}: {len(s.lines)} bullet(s){extra}")
+    if t.skills_asked:
+        print(f"  skills: {t.skills_asked} the posting asks for moved to the front")
+    for note in t.fit_notes:
+        print(f"  one page: {note}")
+    for text in t.duplicates:
+        print(f'  left out a near-copy of another bullet: "{text[:70]}"')
+    if t.unmatched:
+        print(f"  ! {len(t.unmatched)} bullet(s) aren't tied to a role or project in resume.yml, so they "
+              "weren't used. Set their from: to \"Company, Title\" or a project name:")
+        for b in t.unmatched[:5]:
+            print(f'     - "{b.text[:70]}"' + (f"  (from: {b.context})" if b.context else ""))
+    if t.ai_note:
+        print(f"  ! {t.ai_note}")
+    if any(t.tally.values()):
+        n = t.tally
+        print(f"  🤖 AI: {n['use']} ✅ applied · {n['check']} ⚠️ kept your original · "
+              f"{n['blocked']} 🛑 blocked")
+        for line in t.suggestions:
+            print(f'     ⚠️  suggestion: "{line.review.candidate}"')
+            print(f"         {'; '.join(line.review.warnings)}")
+
+
+def cmd_resume(args) -> int:
+    store = _store()
+    job = store.by_ref(args.ref)
+    store.close()
+    if job is None:
+        print(f"✗ No job #{args.ref}. See: jobtrail jobs --profile <name>")
+        return 1
+    try:
+        profile = load_profile(job["profile"])
+        details = res.load_resume(args.resume)
+        bank = load_bullets(args.bullets)
+    except (ProfileError, res.ResumeError, BulletError) as exc:
+        print(f"✗ {exc}")
+        return 1
+    rephrase, note = ai.rephraser(args.ai)
+    if note:
+        print(f"! {note}")
+    if rephrase:
+        print("Asking local AI to tighten the picked bullets (the first one can take ~30s)...")
+    t = builder.build(job, profile, details, bank, per_role=args.per_role, rephrase=rephrase)
+    from jobtrail import pdf  # fpdf2 loads only when a PDF is made
+    path = pdf.write(t, config.data_dir() / "resumes")
+    print(f"✓ Tailored resume for #{args.ref} {job['title']} at {job['company']}")
+    print_built(t, path)
+    print("  Read it before sending. jobtrail never submits anything.")
+    return 0
+
+
 def cmd_web(args) -> int:
     from jobtrail.web import HOST, create_app  # Flask loads only when the web app is used
 
@@ -449,6 +509,14 @@ def main(argv: list[str] | None = None) -> int:
     text.add_argument("--file", metavar="PATH", help="read the description from a text file")
     text.add_argument("--description", metavar="TEXT", help="the description as one argument")
     p.set_defaults(func=cmd_add)
+
+    p = sub.add_parser("resume", help="build a tailored resume PDF for one job from your real details")
+    p.add_argument("ref", type=int, metavar="#")
+    p.add_argument("--ai", action="store_true", help="let local AI tighten bullets (only ✅ ones are used)")
+    p.add_argument("--per-role", type=int, default=4, help="most bullets per role (default 4)")
+    p.add_argument("--resume", metavar="PATH", help="resume details (default: profiles/local/resume.yml)")
+    p.add_argument("--bullets", metavar="PATH", help="bullet bank (default: profiles/local/bullets.yml)")
+    p.set_defaults(func=cmd_resume)
 
     p = sub.add_parser("web", help="open the local web app (binds to 127.0.0.1 only)")
     p.add_argument("--port", type=int, default=5000)

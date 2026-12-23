@@ -156,6 +156,30 @@ def test_skills_on_one_long_line_with_labels_and_parentheses():
                                            "Terraform", "AWS (EC2, S3, VPC, IAM, Lambda, CloudFront)", "Prometheus"]
 
 
+def test_skills_wrapped_across_lines_stay_whole():
+    d = importer.parse("Jordan\nSKILLS\nPython, AWS (EC2, S3, VPC,\nIAM, Lambda), Docker\nLanguages: Bash")
+    assert d.resume.skills == ["Python", "AWS (EC2, S3, VPC, IAM, Lambda)", "Docker", "Bash"]
+
+
+def test_resumes_without_bullet_characters():
+    # some PDFs (jobtrail's own, before this fix) draw bullets as shapes, so the text has no "•"
+    text = ("Jordan Example\njordan@example.com\nEXPERIENCE\nCloud Engineer | Acme Cloud Jan 2023 - Present\n"
+            "Washington, DC\nManage AWS network configuration in Terraform across roughly 40 instances, cutting\n"
+            "errors by 30%\nBuilt CI/CD pipelines that are live today\nIT Support | Example Co Jun 2019 - Dec 2022\n"
+            "Resolved Tier 2 escalations for 300 users\nPROJECTS\nk8s-zero-downtime-app\n"
+            "Two-tier app on Kubernetes with a GitHub Actions pipeline that deploys on every\n"
+            "push. Verified with a rolling restart\nwotd\nSelf-hosted notification service in Python")
+    d = importer.parse(text)
+    assert [(r.title, r.company, r.location) for r in d.resume.experience] == [
+        ("Cloud Engineer", "Acme Cloud", "Washington, DC"), ("IT Support", "Example Co", "")]
+    assert d.bullets == [["Manage AWS network configuration in Terraform across roughly 40 instances, cutting "
+                          "errors by 30%", "Built CI/CD pipelines that are live today"],
+                         ["Resolved Tier 2 escalations for 300 users"]]
+    assert [r.title for r in d.resume.projects] == ["k8s-zero-downtime-app", "wotd"]
+    assert d.project_bullets[0] == ["Two-tier app on Kubernetes with a GitHub Actions pipeline that deploys on "
+                                    "every push. Verified with a rolling restart"]
+
+
 def test_the_real_pdf_parses_the_same_way():
     d = importer.import_resume("resume.pdf", FIXTURE.read_bytes())
     assert [x.company for x in d.resume.experience] == ["Acme Cloud", "Example Consulting"] and d.bullet_count == 6
