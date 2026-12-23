@@ -24,5 +24,5 @@ A **local-first job search assistant**. It pulls listings from public job-board 
 | 1 | Listing aggregation from public APIs | ✅ |
 | 2 | Tailoring resume bullets to a posting | ✅ |
 | 3 | Application tracker | ✅ |
-| 4 | Review packet (where automation stops) | ⏳ |
+| 4 | Review packet (where automation stops) | ✅ |
 | 5 | Reuse and documentation | ⏳ |

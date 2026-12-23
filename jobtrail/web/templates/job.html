@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}#{{ job.ref }} {{ job.title }} · jobtrail{% endblock %}
+{% block content %}
+<p class="small"><a href="{{ url_for('jobs') }}">← all jobs</a></p>
+<div class="panel">
+  <h1>{{ job.title }}</h1>
+  <div class="row muted">
+    <span>{{ job.company }}</span> ·
+    <span>{{ "Remote" if job.remote else (job.location or "location not listed") }}</span> ·
+    <span>#{{ job.ref }} · {{ job.source }} · {{ job.profile }}</span>
+  </div>
+  <p class="row" style="margin-top:12px">
+    <span class="chip">{{ icons[job.status] }} {{ job.status }}</span>
+    <a class="btn ghost" href="{{ job.url }}" target="_blank" rel="noopener noreferrer">Open the real posting ↗</a>
+  </p>
+  {% if job.description %}
+  <details><summary>Job description</summary><div class="desc">{{ job.description }}</div></details>
+  {% endif %}
+</div>
+
+<div class="grid">
+  <div>
+    <div class="panel">
+      <h2>Match preview <span class="muted small">(keyword-only, instant)</span></h2>
+      {% if bank_error %}
+        <div class="notice small">{{ bank_error }}</div>
+      {% elif preview %}
+        <p><b>{{ preview.percent }}%</b> of the posting's keyword weight is covered by your bullets
+           <span class="muted">({{ preview.weight_covered }} of {{ preview.weight_total }})</span>.</p>
+        <div class="row">
+          {% for k in preview.asked %}
+            <span class="chip kw {{ 'have' if k in preview.covered else 'gap' }}">{{ '✅' if k in preview.covered else '➖' }} {{ k.term }} <span class="muted">{{ k.weight }}</span></span>
+          {% endfor %}
+        </div>
+        {% for b in preview.bullets %}
+          <div class="bullet"><span class="label">score {{ b.pick.score }}</span><br>{{ b.pick.bullet.text }}
+            <div class="small muted">covers: {{ b.pick.covers|map(attribute='term')|join(', ') }}</div></div>
+        {% else %}
+          <p class="muted">None of your bullets show this posting's keywords.</p>
+        {% endfor %}
+      {% endif %}
+    </div>
+  </div>
+
+  <div>
+    <div class="panel">
+      <h2>Review packet</h2>
+      <form method="post" action="{{ url_for('make_packet', ref=job.ref) }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="small"><input type="checkbox" name="ai"> add AI suggestions (local Ollama, ~30s)</label>
+        <p><button type="submit">Build packet</button>
+        {% if has_packet %}<a class="btn ghost" href="{{ url_for('show_packet', ref=job.ref) }}">View latest</a>{% endif %}</p>
+      </form>
+      <p class="small muted">Builds the packet, saves it under data/packets/, and moves this job to 👀 ready_for_review.</p>
+    </div>
+
+    <div class="panel">
+      <h2>Move</h2>
+      {% if allowed %}
+      <form method="post" action="{{ url_for('move', ref=job.ref) }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <p><input type="text" name="note" placeholder="note (optional)" style="width:100%"></p>
+        <div class="row">
+          {% for s in allowed %}<button class="ghost" name="status" value="{{ s }}">{{ icons[s] }} {{ s }}</button>{% endfor %}
+        </div>
+      </form>
+      {% else %}<p class="muted">{{ job.status }} is final.</p>{% endif %}
+    </div>
+
+    <div class="panel">
+      <h2>History</h2>
+      <ul class="timeline small">
+        <li>{{ job.first_seen|local }} · {{ icons['found'] }} found ({{ job.source }})</li>
+        {% for e in history %}
+          <li>{{ e.at|local }} · {{ e.from_status }} → {{ icons[e.to_status] }} {{ e.to_status }}
+            {% if e.note %}<div class="muted">“{{ e.note }}”</div>{% endif %}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

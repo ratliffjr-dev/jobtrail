@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from datetime import datetime
 from pathlib import Path
 
-from jobtrail import ai, config, http, sources, tracker
+from jobtrail import ai, config, http, packet, sources, tracker
 from jobtrail.bullets import BulletError, load_bullets
 from jobtrail.keywords import frequency
 from jobtrail.profiles import ProfileError, list_profiles, load_profile
@@ -275,6 +276,53 @@ def cmd_history(args) -> int:
     return 0
 
 
+# ---- Ticket 4: review packet and local web app -------------------------------------------
+
+def cmd_packet(args) -> int:
+    store = _store()
+    try:
+        job = store.by_ref(args.ref)
+        if job is None:
+            print(f"✗ No job #{args.ref}. See: jobtrail jobs --profile <name>")
+            return 1
+        try:
+            profile = load_profile(job["profile"])
+            bank = load_bullets(args.bullets)
+        except (ProfileError, BulletError) as exc:
+            print(f"✗ {exc}")
+            return 1
+        rephrase, note = ai.rephraser(args.ai)
+        if note:
+            print(f"! {note}")
+        if rephrase:
+            print("Asking local AI for suggestions (the first one can take ~30s)...")
+        p = packet.build(job, profile, bank, top=args.top, rephrase=rephrase)
+        path = packet.write(p, config.data_dir() / "packets")
+        steps = packet.to_ready(store, args.ref)
+    finally:
+        store.close()
+    print(f"✓ Packet for #{args.ref} {job['title']} at {job['company']}")
+    print(f"  match: {p.percent}% of keyword weight · {len(p.bullets)} bullets · {len(p.gaps)} gaps")
+    if p.ai_note:
+        print(f"! {p.ai_note}")
+    print(f"  file:  {path}")
+    for step in steps:
+        print(f"  status: {step}")
+    print("  Next: read it, apply yourself on the company's site, then:"
+          f" jobtrail move {args.ref} applied")
+    return 0
+
+
+def cmd_web(args) -> int:
+    from jobtrail.web import HOST, create_app  # Flask loads only when the web app is used
+
+    os.environ.setdefault("FLASK_SKIP_DOTENV", "1")   # jobtrail reads .env itself; skip Flask's tip
+    app = create_app(bullets_path=args.bullets)
+    print(f"jobtrail web: http://{HOST}:{args.port}  (this computer only; Ctrl+C to stop)")
+    app.run(host=HOST, port=args.port, debug=False)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     config.load_dotenv()
     parser = argparse.ArgumentParser(prog="jobtrail", description="Local-first job search assistant.")
@@ -326,6 +374,18 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("history", help="one job's timeline: every status change, with times")
     p.add_argument("ref", type=int, metavar="#")
     p.set_defaults(func=cmd_history)
+
+    p = sub.add_parser("packet", help="write a review packet for one job and mark it ready_for_review")
+    p.add_argument("ref", type=int, metavar="#")
+    p.add_argument("--bullets", metavar="PATH", help="bullet bank (default: profiles/local/bullets.yml)")
+    p.add_argument("--top", type=int, default=5)
+    p.add_argument("--ai", action="store_true", help="add reviewed AI suggestions from local Ollama")
+    p.set_defaults(func=cmd_packet)
+
+    p = sub.add_parser("web", help="open the local web app (binds to 127.0.0.1 only)")
+    p.add_argument("--port", type=int, default=5000)
+    p.add_argument("--bullets", metavar="PATH", help="bullet bank (default: profiles/local/bullets.yml)")
+    p.set_defaults(func=cmd_web)
 
     args = parser.parse_args(argv)
     return args.func(args)
