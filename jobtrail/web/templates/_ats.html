@@ -1,0 +1,25 @@
+{# The ATS view, shared by the job page and the packet page. `r` is an ats.Report. #}
+{% set got, total = r.required %}
+<div class="row" style="margin-bottom:10px">
+  <span class="chip"><b>{{ r.hard_skills }}%</b> hard skills</span>
+  <span class="chip">required <b>{{ got }}/{{ total }}</b></span>
+  <span class="chip">title: {{ title_mark[r.title_match] }}{% if r.title_match != 'none' and r.title_target %} · {{ r.title_target }}{% endif %}</span>
+</div>
+{% for level in ['required', 'mentioned', 'preferred'] %}
+  {% set items = r.by_level(level) %}
+  {% if items %}
+  <div class="row" style="margin:6px 0">
+    <span class="label" style="min-width:96px">{{ levels[level] }} {{ level }}</span>
+    {% for a in items %}
+      <span class="chip kw {{ 'have' if a.covered else 'gap' }}" {% if a.via %}title="your bullet names {{ a.via }}"{% endif %}>{{ a.mark }} {{ a.keyword.term }}{% if a.via %} <span class="muted">via {{ a.via }}</span>{% endif %} <span class="muted">{{ a.keyword.weight }}</span></span>
+    {% endfor %}
+  </div>
+  {% endif %}
+{% endfor %}
+{% if r.knockouts %}
+  <div class="notice small" style="margin-top:12px">
+    <b>⚠️ Knockouts to check yourself</b> <span class="muted">(jobtrail never decides these)</span>
+    <ul class="findings">{% for k in r.knockouts %}<li><b>{{ k.kind }}:</b> “{{ k.quote }}”</li>{% endfor %}</ul>
+  </div>
+{% endif %}
+<p class="small muted">A best guess from the posting's wording: ★ required keywords count double. Real systems differ, and a recruiter decides.</p>

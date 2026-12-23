@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from jobtrail import http, tracker
+from jobtrail import ats, http, tracker
 from jobtrail.bullets import Bullet
 from jobtrail.profiles import Keyword, RoleProfile
 from jobtrail.review import Review, review
@@ -46,20 +46,14 @@ class Packet:
     gaps: tuple[Keyword, ...]
     bullets: list[PacketBullet]
     generated: str
+    ats: ats.Report
     ai_note: str = ""                               # why AI wasn't used, if it was asked for
     path: Path | None = field(default=None)
 
     @property
-    def weight_total(self) -> int:
-        return sum(k.weight for k in self.asked)
-
-    @property
-    def weight_covered(self) -> int:
-        return sum(k.weight for k in self.covered)
-
-    @property
     def percent(self) -> int:
-        return round(100 * self.weight_covered / self.weight_total) if self.weight_total else 0
+        """Hard-skill coverage, ATS-style: required keywords count double."""
+        return self.ats.hard_skills
 
     @property
     def tally(self) -> dict[str, int]:
@@ -75,6 +69,7 @@ def build(job, profile: RoleProfile, bank: Sequence[Bullet], top: int = 5,
     """Score the bank against one stored job. With `rephrase`, add reviewed AI suggestions."""
     job = dict(job)
     result = tailor(f"{job['title']}\n{job['description'] or ''}", profile.keywords, bank, top=top)
+    view = ats.report(job["title"], job["description"] or "", profile.keywords, result, profile.titles)
     covered = tuple(k for k in result.asked if k not in result.gaps)
     bullets, ai_note = [], ""
     for pick in result.picks:
@@ -87,7 +82,41 @@ def build(job, profile: RoleProfile, bank: Sequence[Bullet], top: int = 5,
                 ai_note = f"Local AI unavailable ({exc}); showing your originals only."
         bullets.append(PacketBullet(pick, verdict))
     return Packet(job, profile, result.asked, covered, result.gaps, bullets,
-                  datetime.now().astimezone().strftime("%Y-%m-%d %H:%M"), ai_note)
+                  datetime.now().astimezone().strftime("%Y-%m-%d %H:%M"), view, ai_note)
+
+
+TITLE_MARK = {"strong": "🎯 strong match", "partial": "〰️ partial match", "none": "✗ no match"}
+
+
+def covers_text(pick: Scored) -> str:
+    """'Terraform · implies AWS (via EC2)'"""
+    named = ", ".join(k.term for k in pick.covers)
+    implied = ", ".join(f"{k.term} (via {via.term})" for k, via in pick.implied)
+    return " · implies ".join(x for x in (named, implied) if x)
+
+
+def ats_markdown(r: ats.Report) -> list[str]:
+    got, total = r.required
+    target = f' with your target "{r.title_target}"' if r.title_target and r.title_match != "none" else ""
+    lines = ["## ATS view", "",
+             "_A best guess from the posting's wording. Real systems differ; a recruiter decides._", "",
+             f"- **Hard skills:** {r.hard_skills}% of the posting's keyword weight"
+             " (required ones count double)",
+             f"- **Required keywords:** {got} of {total} shown in your bullets" if total
+             else "- **Required keywords:** none detected in the posting's wording",
+             f"- **Title:** {TITLE_MARK[r.title_match]}{target}", ""]
+    if r.asked:
+        lines += ["| | Keyword | Weight | Your bullets |", "|---|---|---|---|"]
+        for a in r.asked:
+            shown = {"direct": "✅", "implied": f"🔗 via {a.via}", "": "➖"}[a.covered]
+            level = f"{ats.LEVELS[a.level]} {a.level}"
+            lines.append(f"| {level} | {a.keyword.term} | {a.keyword.weight} | {shown} |")
+        lines.append("")
+    if r.knockouts:
+        lines += ["**Knockouts to check yourself** (jobtrail never decides these for you):", ""]
+        lines += [f'- **{k.kind}:** "{k.quote}"' for k in r.knockouts]
+        lines.append("")
+    return lines
 
 
 def slug(text: str) -> str:
@@ -113,16 +142,8 @@ def to_markdown(p: Packet) -> str:
         f" · **Profile:** {p.profile.name}",
         f"- **Generated:** {p.generated}",
         "",
-        "## Match",
-        "",
-        f"**{p.percent}%** of the posting's keyword weight is covered by your bullets "
-        f"({p.weight_covered} of {p.weight_total}).",
-        "",
+        *ats_markdown(p.ats),
     ]
-    if p.asked:
-        lines += ["| Keyword | Weight | Your bullets show it |", "|---|---|---|"]
-        lines += [f"| {k.term} | {k.weight} | {'✅' if k in p.covered else '—'} |" for k in p.asked]
-        lines.append("")
     if p.gaps:
         lines += ["**Gaps** (asked for, and none of your bullets show it): "
                   + ", ".join(f"{k.term} ({k.weight})" for k in p.gaps), "",
@@ -133,8 +154,7 @@ def to_markdown(p: Packet) -> str:
     if not p.bullets:
         lines += ["None of your bullets show this posting's keywords.", ""]
     for n, b in enumerate(p.bullets, 1):
-        covers = ", ".join(k.term for k in b.pick.covers)
-        lines += [f"### {n}. Score {b.pick.score} · covers {covers}", "",
+        lines += [f"### {n}. Score {b.pick.score} · covers {covers_text(b.pick)}", "",
                   f"**Your original:** {b.pick.bullet.text}", ""]
         if b.review and b.review.unchanged:
             lines += ["The AI kept this bullet as is. Your original stands.", ""]

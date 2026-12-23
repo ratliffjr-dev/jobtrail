@@ -3,6 +3,10 @@
 `AD` must match "Active Directory (AD)" but not "advertising"; `CI/CD` and `TCP/IP`
 contain slashes; `k8s` mixes letters and digits. So every keyword variant is matched
 only when it isn't glued to other letters or digits on either side.
+
+Word forms: a plain lowercase word like "automation" or "monitoring" also matches its
+other forms (automate, automated, automating; monitor, monitored). Names and acronyms
+(Python, AWS, Git) are matched exactly, so "GitHub" never counts as "Git".
 """
 from __future__ import annotations
 
@@ -12,9 +16,27 @@ from dataclasses import dataclass
 
 from jobtrail.profiles import Keyword
 
+_SUFFIX = re.compile(r"(ations|ation|ions|ion|ing|ed|es|e|s)$")
+_FORMS = r"(?:e|es|ed|ing|ion|ions|ation|ations|s|d)?"
+
+
+def stem(word: str) -> str:
+    """automation -> automat, monitoring -> monitor, runbooks -> runbook. Short words stay whole."""
+    base = _SUFFIX.sub("", word)
+    return base if len(base) >= 4 else word
+
+
+def inflects(variant: str) -> bool:
+    """Only plain lowercase single words get word forms; names and acronyms match exactly."""
+    return variant.isalpha() and variant.islower() and len(variant) >= 5
+
 
 def _pattern(variant: str) -> re.Pattern[str]:
-    return re.compile(rf"(?<![a-z0-9]){re.escape(variant.lower())}(?![a-z0-9])", re.IGNORECASE)
+    if inflects(variant):
+        body = re.escape(stem(variant)) + _FORMS
+    else:
+        body = re.escape(variant.lower())
+    return re.compile(rf"(?<![a-z0-9]){body}(?![a-z0-9])", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -27,7 +49,7 @@ class Matcher:
 
 
 def matchers(keywords: Iterable[Keyword]) -> list[Matcher]:
-    return [Matcher(k, tuple(_pattern(v) for v in k.variants)) for k in keywords]
+    return [Matcher(k, tuple(_pattern(v) for v in k.spellings)) for k in keywords]
 
 
 def keywords_in(text: str, keywords: Iterable[Keyword]) -> list[Keyword]:

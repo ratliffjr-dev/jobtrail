@@ -79,7 +79,7 @@ def test_jobs_page_lists_filters_and_searches(env):
 def test_job_page_shows_match_moves_and_history(env):
     page = _page(env["client"].get("/job/1"))
     assert "Open the real posting" in page and 'href="https://jobs.example/a"' in page
-    assert "of the posting's keyword weight is covered" in page
+    assert "hard skills" in page and "· mentioned" in page
     assert "✅ Terraform" in page and "➖ AWS" in page
     assert 'value="tailoring"' in page and 'value="withdrawn"' in page
     assert env["client"].get("/job/99").status_code == 404
