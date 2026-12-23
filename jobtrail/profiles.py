@@ -26,11 +26,20 @@ class Keyword:
     weight: int
     category: str
     aliases: tuple[str, ...] = ()
+    implies: tuple[str, ...] = ()   # other keywords this one proves (Terraform -> infrastructure as code)
 
     @property
     def variants(self) -> tuple[str, ...]:
         """Every spelling that counts as this keyword, lowercased."""
         return tuple(dict.fromkeys(v.lower() for v in (self.term, *self.aliases)))
+
+    @property
+    def spellings(self) -> tuple[str, ...]:
+        """Every spelling with its original casing: lowercase words get word forms, names don't."""
+        out: dict[str, str] = {}
+        for v in (self.term, *self.aliases):
+            out.setdefault(v.lower(), v)
+        return tuple(out.values())
 
 
 @dataclass(frozen=True)
@@ -45,6 +54,9 @@ class RoleProfile:
     @property
     def categories(self) -> list[str]:
         return list(dict.fromkeys(k.category for k in self.keywords))
+
+    def keyword(self, term: str) -> Keyword | None:
+        return next((k for k in self.keywords if k.term == term), None)
 
     def keywords_in(self, category: str) -> list[Keyword]:
         return [k for k in self.keywords if k.category == category]
@@ -103,13 +115,22 @@ def parse_profile(data, source: str = "<profile>") -> RoleProfile:
                               f"(got {weight!r})")
                 continue
             aliases = _str_list(entry.get("aliases"), f"{where}.aliases", errors)
-            kw = Keyword(term.strip(), weight, str(category), aliases)
+            implies = _str_list(entry.get("implies"), f"{where}.implies", errors)
+            kw = Keyword(term.strip(), weight, str(category), aliases, implies)
             for variant in kw.variants:
                 if variant in seen:
                     errors.append(f"{where}: '{variant}' is already used by '{seen[variant]}'")
                 else:
                     seen[variant] = kw.term
             keywords.append(kw)
+
+    terms = {k.term for k in keywords}
+    for k in keywords:
+        for implied in k.implies:
+            if implied == k.term:
+                errors.append(f"keywords: '{k.term}' implies itself")
+            elif implied not in terms:
+                errors.append(f"keywords: '{k.term}' implies '{implied}', which isn't a keyword here")
 
     sources: dict[str, tuple[str, ...]] = {}
     raw_sources = data.get("sources") or {}

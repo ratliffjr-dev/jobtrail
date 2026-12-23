@@ -274,7 +274,8 @@ def _tailor(setup, *extra):
 def test_cli_tailor_from_file_keyword_only(setup, capsys):
     assert _tailor(setup, "--file", setup["posting"]) == 0
     out = capsys.readouterr().out
-    assert "Posting asks for: AWS(3), Kubernetes(3), Terraform(3)" in out
+    assert "★ required  ➖ AWS, ➖ Kubernetes, ✅ Terraform" in out
+    assert "required 1/3" in out and "🎯 strong match" in out
     assert "1. [3] Wrote Terraform modules for 3 VPCs." in out and "Answered phones" not in out
     assert "Gaps:" in out and "AWS(3), Kubernetes(3)" in out and "🤖" not in out
 

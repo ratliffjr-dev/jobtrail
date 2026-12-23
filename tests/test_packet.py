@@ -29,8 +29,8 @@ def test_build_scores_coverage_and_gaps(store):
     p = packet.build(store.by_ref(1), PROFILE, BANK)
     assert [k.term for k in p.gaps] == ["AWS", "CI/CD", "Kubernetes"]
     assert {k.term for k in p.covered} == {"Terraform", "Linux", "Ansible"}
-    assert p.weight_total == 3 * 5 + 2 and p.weight_covered == 3 + 3 + 2       # 5 weight-3 asks + Ansible
-    assert p.percent == 47                                                       # 8 of 17
+    assert p.percent == p.ats.hard_skills == 47              # 8 of 17 keyword weight (no "required" wording)
+    assert p.ats.required == (0, 0)
     assert [b.pick.bullet.text[:5] for b in p.bullets] == ["Autom", "Wrote"]     # 5 beats 3; phones dropped
     assert all(b.review is None for b in p.bullets)
 
@@ -40,7 +40,8 @@ def test_markdown_links_the_posting_and_never_submits(store):
     assert md.startswith("# Review packet: DevOps Engineer - AWS at Intermedia (#1)")
     assert "jobtrail never submits applications" in md and "https://jobs.example/a" in md
     assert "**Your original:** Wrote Terraform modules for 3 VPCs." in md
-    assert "| Kubernetes | 3 | — |" in md and "| Terraform | 3 | ✅ |" in md
+    assert "## ATS view" in md and "**Hard skills:** 47%" in md
+    assert "| · mentioned | Kubernetes | 3 | ➖ |" in md and "| · mentioned | Terraform | 3 | ✅ |" in md
     assert "**Gaps**" in md and "Only add a bullet for a gap if you have the real experience." in md
     for item in packet.CHECKLIST:
         assert f"- [ ] {item}" in md
