@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}jobtrail{% endblock %}</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🥾</text></svg>">
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel-2: #1e222b; --line: #2a2f3a;
+    --text: #e6e8ec; --muted: #9aa3b2; --accent: #4f8cff; --ok: #3fb950; --warn: #d29922; --bad: #f85149;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #f6f7f9; --panel: #fff; --panel-2: #f0f2f5; --line: #dde1e7;
+            --text: #1c2128; --muted: #5b6573; --accent: #2f6fe4; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Ubuntu, sans-serif; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 24px;
+           border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 2; }
+  header .brand { font-weight: 700; font-size: 18px; color: var(--text); }
+  header .tag { color: var(--muted); font-size: 13px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin-bottom: 18px; }
+  h1 { font-size: 22px; margin: 0 0 6px; } h2 { font-size: 16px; margin: 0 0 12px; }
+  .muted { color: var(--muted); } .small { font-size: 13px; }
+  .pipeline { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px;
+          background: var(--panel-2); border: 1px solid var(--line); color: var(--text); font-size: 13px; }
+  .chip.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .chip b { font-variant-numeric: tabular-nums; }
+  .kw { padding: 3px 9px; font-size: 12px; }
+  .kw.have { border-color: var(--ok); } .kw.gap { border-color: var(--bad); opacity: .85; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  tr:hover td { background: var(--panel-2); }
+  form.inline { display: inline; }
+  input[type=text], input[type=search], select { background: var(--panel-2); color: var(--text);
+         border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: inherit; }
+  button, .btn { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 7px 14px;
+         font: inherit; font-weight: 600; cursor: pointer; display: inline-block; }
+  button.ghost, .btn.ghost { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .grid { display: grid; grid-template-columns: 1fr 340px; gap: 18px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .flash { padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; border: 1px solid var(--line); }
+  .flash.ok { border-color: var(--ok); } .flash.error { border-color: var(--bad); }
+  .bullet { border-left: 3px solid var(--line); padding: 4px 0 4px 14px; margin: 14px 0; }
+  .bullet.use { border-color: var(--ok); } .bullet.check { border-color: var(--warn); } .bullet.blocked { border-color: var(--bad); }
+  .label { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  ul.findings { margin: 6px 0; padding-left: 18px; }
+  .timeline { list-style: none; padding: 0; margin: 0; }
+  .timeline li { padding: 6px 0; border-bottom: 1px dashed var(--line); }
+  .notice { background: var(--panel-2); border: 1px dashed var(--line); border-radius: 10px; padding: 12px 14px; }
+  details summary { cursor: pointer; color: var(--accent); }
+  .desc { white-space: pre-wrap; max-height: 420px; overflow: auto; color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="{{ url_for('jobs') }}">🥾 jobtrail</a>
+  <span class="tag">local-first job search · you do the submitting</span>
+</header>
+<main>
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for kind, msg in messages %}<div class="flash {{ kind }}">{{ msg }}</div>{% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>
