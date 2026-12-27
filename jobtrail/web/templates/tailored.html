@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Resume for #{{ t.job.ref }} · jobtrail{% endblock %}
+{% block content %}
+<p class="small"><a href="{{ url_for('job', ref=t.job.ref) }}">← back to #{{ t.job.ref }}</a></p>
+<div class="panel">
+  <h1>Tailored resume: {{ t.job.title }} at {{ t.job.company }}</h1>
+  <p class="row">
+    <a class="btn" href="{{ url_for('download_resume', ref=t.job.ref) }}">Download PDF</a>
+    <a class="btn ghost" href="{{ t.job.url }}" target="_blank" rel="noopener noreferrer">Open the real posting ↗</a>
+    <span class="muted small">{{ path.name }}</span>
+  </p>
+  <div class="notice small">Built only from your saved details and bullets. Read it before sending: jobtrail never submits anything.</div>
+</div>
+
+<div class="panel">
+  <h2>ATS check on the finished resume</h2>
+  {% with r = t.ats %}{% include "_ats.html" %}{% endwith %}
+</div>
+
+{% if t.unmatched or t.ai_note or t.suggestions or t.fit_notes or t.duplicates %}
+<div class="panel">
+  <h2>Worth a look</h2>
+  {% if t.ai_note %}<div class="notice small">{{ t.ai_note }}</div>{% endif %}
+  {% if t.fit_notes %}<p class="small"><b>To fit one page:</b> {{ t.fit_notes|join("; ") }}.</p>{% endif %}
+  {% for text in t.duplicates %}<p class="small">Left out a near-copy of another bullet: <span class="muted">{{ text }}</span></p>{% endfor %}
+  {% if t.unmatched %}
+    <p class="small"><b>{{ t.unmatched|length }} bullet(s) weren't used</b> because they aren't tied to a role or project in your details. Set their <code>from:</code> to "Company, Title" or a project name in <code>bullets.yml</code>, or move them into a role with <a href="{{ url_for('resume_edit') }}">Edit my details</a>.</p>
+    <ul class="findings small">{% for b in t.unmatched[:8] %}<li>{{ b.text }}{% if b.context %} <span class="muted">(from: {{ b.context }})</span>{% endif %}</li>{% endfor %}</ul>
+  {% endif %}
+  {% for line in t.suggestions %}
+    <div class="bullet check"><span class="label">⚠️ AI suggestion, not used</span><br>{{ line.review.candidate }}
+      <ul class="findings small">{% for w in line.review.warnings %}<li>{{ w }}</li>{% endfor %}<li>your original, used: {{ line.original }}</li></ul></div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="panel">
+  <h2>Preview</h2>
+  <h1 style="margin-top:8px">{{ r.name }}</h1>
+  <p class="small muted">{{ [r.location, r.email, r.phone] | select | join(" | ") }}{% for l in r.links %} | {{ l }}{% endfor %}</p>
+  {% if r.summary %}<p class="label">Summary</p><p>{{ r.summary }}</p>{% endif %}
+  {% if t.skills %}<p class="label">Skills</p><p>{% for s in t.skills %}{% if loop.index <= t.skills_asked %}<b>{{ s }}</b>{% else %}{{ s }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</p>
+  <p class="small muted">Bold: the ones this posting asks for, moved to the front.</p>{% endif %}
+  <p class="label">Experience</p>
+  {% for s in t.experience %}
+    <p style="margin:10px 0 2px"><b>{{ s.role.title }}</b>{% if s.role.company %} | {{ s.role.company }}{% endif %} <span class="muted small">{{ s.role.dates }}</span>
+      {% if s.left_out %}<span class="muted small">· {{ s.left_out }} bullet(s) left out</span>{% endif %}</p>
+    {% for line in s.lines %}
+      <div class="bullet {{ line.review.verdict if line.review else '' }}">{{ line.text }}
+        {% if line.text != line.original %}<div class="small muted">✅ AI wording. Your original: {{ line.original }}</div>
+        {% elif line.review and line.review.verdict == 'blocked' %}<div class="small muted">🛑 AI rewrite blocked ({{ line.review.blocks[0] }}), so your original is used</div>{% endif %}</div>
+    {% endfor %}
+  {% endfor %}
+  {% if t.projects|selectattr("lines")|list %}
+  <p class="label">Projects</p>
+  {% for s in t.projects if s.lines %}
+    <p style="margin:10px 0 2px"><b>{{ s.role.title }}</b></p>
+    {% for line in s.lines %}<div class="bullet">{{ line.text }}</div>{% endfor %}
+  {% endfor %}
+  {% endif %}
+</div>
+{% endblock %}
